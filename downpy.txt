@@ -1,0 +1,85 @@
+import os, glob
+
+# 새로 반입할 패키지만
+PACKAGES = [
+    "langchain-core",
+    "langchain",
+    "langchain-ollama",
+    "langchain-chroma",
+    "langgraph",
+    "langgraph-checkpoint-sqlite",
+    "ollama",
+    "chromadb",
+    "sentence-transformers",
+]
+
+SERVER_ENV = "/content/server_env.txt"
+PKG_DIR = "/content/packages"
+MAX_BYTES = 1.9 * 1024 ** 3
+
+# server_env.txt 파싱 (이미 설치된 버전)
+server_pkgs = {}
+with open(SERVER_ENV) as f:
+    for line in f:
+        if "==" in line:
+            name, ver = line.strip().split("==", 1)
+            server_pkgs[name.lower().replace("-", "_")] = ver
+
+# 다운로드
+os.makedirs(PKG_DIR, exist_ok=True)
+os.system(
+    f"pip download {' '.join(PACKAGES)} "
+    f"--dest {PKG_DIR} "
+    f"--platform manylinux_2_17_x86_64 "
+    f"--python-version 310 "
+    f"--implementation cp "
+    f"--abi cp310 "
+    f"--only-binary :all:"
+)
+
+# 서버에 동일 버전 있으면 제거
+for whl in glob.glob(f"{PKG_DIR}/*.whl"):
+    parts = os.path.basename(whl).split("-")
+    if len(parts) >= 2:
+        name = parts[0].lower().replace("-", "_")
+        ver = parts[1]
+        if server_pkgs.get(name) == ver:
+            os.remove(whl)
+            print(f"SKIP: {os.path.basename(whl)}")
+
+# 크기 확인 후 분할
+all_files = sorted(glob.glob(f"{PKG_DIR}/*"))
+total = sum(os.path.getsize(f) for f in all_files)
+print(f"\n총 크기: {total/1024**2:.1f} MB")
+
+# 1.9GB 단위 분할 번들링
+chunks, cur, cur_size = [], [], 0
+for fp in all_files:
+    fsz = os.path.getsize(fp)
+    if cur_size + fsz > MAX_BYTES and cur:
+        chunks.append(cur)
+        cur, cur_size = [fp], fsz
+    else:
+        cur.append(fp)
+        cur_size += fsz
+if cur:
+    chunks.append(cur)
+
+for i, chunk in enumerate(chunks):
+    out = f"/content/agent_bundle_part{i+1:02d}.tar.gz"
+    files_str = " ".join(f'"{os.path.relpath(f, "/content")}"' for f in chunk)
+    os.system(f"cd /content && tar -czf {out} {files_str}")
+    print(f"{os.path.basename(out)}: {os.path.getsize(out)/1024**2:.1f} MB")
+
+# Ollama 바이너리
+print("\n[*] Ollama 다운로드 중...")
+os.system("apt-get install -y zstd > /dev/null 2>&1")
+os.system("wget -q --show-progress https://github.com/ollama/ollama/releases/latest/download/ollama-linux-amd64.tar.zst -O /tmp/ollama.tar.zst")
+os.system("mkdir -p /tmp/ollama_ext && tar -I zstd -xf /tmp/ollama.tar.zst -C /tmp/ollama_ext")
+os.system("tar -czf /content/ollama.tar.gz -C /tmp/ollama_ext .")
+print(f"ollama.tar.gz: {os.path.getsize('/content/ollama.tar.gz')/1024**2:.1f} MB")
+
+from google.colab import files
+for f in sorted(glob.glob("/content/agent_bundle_part*.tar.gz")) + ["/content/ollama.tar.gz"]:
+    print(f"다운로드: {os.path.basename(f)}")
+    files.download(f)
