@@ -1,0 +1,6 @@
+FROM /notebooks/datajeonpart/qwen/Qwen3.6-27B-Q4_K_M.gguf
+PARAMETER num_ctx 131072
+PARAMETER num_batch 1024
+PARAMETER temperature 0.7
+PARAMETER repeat_penalty 1.1
+SYSTEM "한국어로 답변해줘"

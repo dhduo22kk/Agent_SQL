@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 
 SQL_DIR = Path("/notebooks/datajeonpart/sqls")
-DB_PATH = Path("meta.db")
+DB_PATH = Path("/notebooks/datajeonpart/meta.db")
 
 
 def extract_tables_from_sql(sql_text: str) -> set[str]:

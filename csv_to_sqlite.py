@@ -3,8 +3,8 @@ import pandas as pd
 import sys
 from pathlib import Path
 
-CSV_PATH = Path("meta_columns.csv")
-DB_PATH = Path("meta.db")
+CSV_PATH = Path("/notebooks/datajeonpart/meta_columns.csv")
+DB_PATH = Path("/notebooks/datajeonpart/meta.db")
 
 
 def main():

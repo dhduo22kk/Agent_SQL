@@ -1,0 +1,23 @@
+/notebooks/datajeonpart/
+├── files/
+│   ├── bin/
+│   ├── lib/
+│   ├── packages/
+│   ├── agent_bundle_part01.tar.gz
+│   ├── bge-m3.tar.gz
+│   └── ollama.tar.gz
+├── qwen/
+│   ├── Modelfile
+│   └── Qwen3.6-27B-Q4_K_M.gguf
+├── Qwen/
+│   ├── Modelfile
+│   └── Qwen3.6-27B-Q8_0.gguf
+├── sqls/
+├── chroma_manager.py
+├── seed_chroma.py
+├── csv_to_sqlite.py
+├── extract_used_tables.py
+├── meta_columns.csv
+├── meta.db
+├── py.ipynb
+└── README.md

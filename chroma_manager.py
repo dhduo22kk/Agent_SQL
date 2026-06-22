@@ -52,6 +52,7 @@ class SQLRAGManager:
                 question      TEXT NOT NULL,
                 sql           TEXT NOT NULL,
                 file          TEXT DEFAULT '',
+                highlight     TEXT DEFAULT '',
                 use_count     INTEGER DEFAULT 0,
                 success_count INTEGER DEFAULT 0,
                 fail_count    INTEGER DEFAULT 0,
@@ -67,11 +68,7 @@ class SQLRAGManager:
         self.conn.commit()
 
     # ── 저장 ─────────────────────────────────────────────────────────────────
-    def add(self, question: str, sql: str, file: str = "") -> Optional[str]:
-        """
-        중복 체크 후 저장.
-        반환값: 저장된 doc_id / 중복이면 None
-        """
+    def add(self, question: str, sql: str, file: str = "", highlight: str = "") -> Optional[str]:
         results = self.vectorstore.similarity_search_with_relevance_scores(question, k=1)
         if results:
             doc, score = results[0]
@@ -85,11 +82,11 @@ class SQLRAGManager:
         self.vectorstore.add_texts(
             texts=[question],
             ids=[doc_id],
-            metadatas=[{"id": doc_id, "sql": sql, "file": file}],
+            metadatas=[{"id": doc_id, "sql": sql, "file": file, "highlight": highlight}],
         )
         self.conn.execute(
-            "INSERT INTO rag_pairs VALUES (?,?,?,?,0,0,0,?,?)",
-            (doc_id, question, sql, file, now, now),
+            "INSERT INTO rag_pairs VALUES (?,?,?,?,?,0,0,0,?,?)",
+            (doc_id, question, sql, file, highlight, now, now),
         )
         self.conn.execute(
             "INSERT INTO rag_fts(id, question) VALUES (?,?)",
@@ -122,7 +119,7 @@ class SQLRAGManager:
         # 3) 통계 조회
         ph = ",".join("?" * len(all_ids))
         rows = self.conn.execute(
-            f"SELECT id, question, sql, use_count, success_count, fail_count, last_used "
+            f"SELECT id, question, sql, highlight, use_count, success_count, fail_count, last_used "
             f"FROM rag_pairs WHERE id IN ({ph})",
             all_ids,
         ).fetchall()
@@ -134,7 +131,7 @@ class SQLRAGManager:
         for doc_id in all_ids:
             if doc_id not in stats:
                 continue
-            _, q_text, sql, use_count, success, fail, last_used = stats[doc_id]
+            _, q_text, sql, highlight, use_count, success, fail, last_used = stats[doc_id]
 
             v = vector_scores.get(doc_id, 0.0)
             b = bm25_scores.get(doc_id, 0.0)
@@ -150,6 +147,7 @@ class SQLRAGManager:
                 "id":           doc_id,
                 "question":     q_text,
                 "sql":          sql,
+                "highlight":    highlight,
                 "score":        hybrid + usage + quality + time_w,
                 "vector_score": round(v, 4),
                 "bm25_score":   round(b, 4),
